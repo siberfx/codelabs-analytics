@@ -235,6 +235,12 @@ change the prefix and route names there too.
 
 ## Configuration
 
+The package checks its config when Laravel boots. A value that is set but wrong (a `base_url` that
+isn't an http(s) URL, a `timeout` of 0, a negative TTL or rate limit) throws
+`Siberfx\CodelabStats\Exceptions\InvalidConfiguration`, which lists every problem at once. A
+*missing* key or website ID does not stop Laravel from booting, so `composer install` and CI still
+work before you configure the package; the client throws `MissingConfiguration` when it's used.
+
 | Key                      | Env                          | Default                                 |
 | ------------------------ | ---------------------------- | --------------------------------------- |
 | `key`                    | `CODELAB_STATS_KEY`          | —                                       |

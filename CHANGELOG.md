@@ -10,6 +10,8 @@ This project follows [Semantic Versioning](https://semver.org).
 - `key_file` config (`CODELAB_STATS_KEY_FILE`): read the API key from a file, such as a Docker or Kubernetes secret, so `php artisan config:cache` stores only the path and never the key. It wins over `key`; a missing, unreadable or empty file throws `MissingConfiguration` naming the path.
 - Rate limiting on the JSON routes: `routes.rate_limit` (`CODELAB_STATS_RATE_LIMIT`, default **60** requests per minute per user, or per IP for guests). Extra requests get a **429**. Set it to `0` to turn the limiter off. If you enabled the routes before, they are now limited by default.
 - `SECURITY.md` with supported versions, private reporting channels, response times and the disclosure policy.
+- Config validation on boot. A `base_url` that isn't an http(s) URL, a `timeout` below 1, a negative or non-numeric cache TTL, or a negative rate limit throws `InvalidConfiguration`, listing every problem. A missing key or website ID still fails only when the client is used, so fresh installs and CI keep booting.
+- `Siberfx\CodelabStats\Support\ConfigValidator`, which reports invalid values, missing values and risky setups (an inline key in production, a key and a key file both set, a plain-http base URL).
 
 ## [1.3.0] - 2026-10-28
 

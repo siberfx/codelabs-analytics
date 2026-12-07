@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Siberfx\CodelabStats\Console\ListWebsitesCommand;
 use Siberfx\CodelabStats\Console\StatsCommand;
+use Siberfx\CodelabStats\Exceptions\InvalidConfiguration;
 use Siberfx\CodelabStats\Http\Controllers\StatsController;
+use Siberfx\CodelabStats\Support\ConfigValidator;
 
 class CodelabStatsServiceProvider extends ServiceProvider
 {
@@ -33,6 +35,8 @@ class CodelabStatsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->validateConfig();
+
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__.'/../config/codelab-stats.php' => config_path('codelab-stats.php'),
@@ -42,6 +46,23 @@ class CodelabStatsServiceProvider extends ServiceProvider
         }
 
         $this->registerRoutes();
+    }
+
+    /**
+     * Fails fast on values that are set but wrong (a malformed URL, a zero timeout, …).
+     * A missing key or website ID is not checked here, so artisan still runs on a fresh
+     * install; the client throws MissingConfiguration when it is used, and
+     * `codelab-stats:check` reports it.
+     *
+     * @throws InvalidConfiguration
+     */
+    public function validateConfig(): void
+    {
+        $errors = (new ConfigValidator((array) $this->app['config']->get('codelab-stats', [])))->invalid();
+
+        if ($errors !== []) {
+            throw InvalidConfiguration::because($errors);
+        }
     }
 
     private function registerRoutes(): void
