@@ -241,20 +241,43 @@ class CodelabStats
      */
     private function send(string $path, array $query): array
     {
+        return $this->http
+            ->baseUrl($this->baseUrl())
+            ->withToken($this->apiKey())
+            ->acceptJson()
+            ->timeout((int) ($this->config['timeout'] ?? 10))
+            ->get($path, $query)
+            ->throw()
+            ->json() ?? [];
+    }
+
+    /**
+     * The API key: read from `key_file` when that is set (so only the path is
+     * ever cached by `config:cache`), otherwise taken from `key`.
+     *
+     * @throws MissingConfiguration
+     */
+    private function apiKey(): string
+    {
+        $file = $this->config['key_file'] ?? null;
+
+        if (is_string($file) && $file !== '') {
+            $key = is_file($file) && is_readable($file) ? trim((string) file_get_contents($file)) : '';
+
+            if ($key === '') {
+                throw MissingConfiguration::keyFile($file);
+            }
+
+            return $key;
+        }
+
         $key = $this->config['key'] ?? null;
 
         if (! is_string($key) || $key === '') {
             throw MissingConfiguration::key();
         }
 
-        return $this->http
-            ->baseUrl($this->baseUrl())
-            ->withToken($key)
-            ->acceptJson()
-            ->timeout((int) ($this->config['timeout'] ?? 10))
-            ->get($path, $query)
-            ->throw()
-            ->json() ?? [];
+        return $key;
     }
 
     private function baseUrl(): string

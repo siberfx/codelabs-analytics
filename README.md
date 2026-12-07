@@ -41,6 +41,21 @@ php artisan codelab-stats:websites
 +----+----------------+-----------------------------+
 ```
 
+### Keeping the key out of the config cache
+
+`php artisan config:cache` writes every config value, including `CODELAB_STATS_KEY`, in plain text
+to `bootstrap/cache/config.php`. Anyone who can read that file can read your key. On shared or
+untrusted filesystems, put the key in a file of its own instead (a Docker or Kubernetes secret
+works well) and point the package at it:
+
+```dotenv
+CODELAB_STATS_KEY_FILE=/run/secrets/codelab-stats-key
+```
+
+The file is read on each API call and trimmed, so only its path is cached. When `key_file` is set it
+wins over `key`; if the file is missing, unreadable or empty, the client throws
+`MissingConfiguration` naming the path.
+
 To change the defaults, publish the config file:
 
 ```bash
@@ -208,6 +223,7 @@ change the prefix and route names there too.
 | Key                      | Env                          | Default                                 |
 | ------------------------ | ---------------------------- | --------------------------------------- |
 | `key`                    | `CODELAB_STATS_KEY`          | —                                       |
+| `key_file`               | `CODELAB_STATS_KEY_FILE`     | —                                       |
 | `website_id`             | `CODELAB_STATS_WEBSITE_ID`   | —                                       |
 | `base_url`               | `CODELAB_STATS_BASE_URL`     | `https://analytics.code-labs.nl/api/v1` |
 | `timeout`                | `CODELAB_STATS_TIMEOUT`      | `10` seconds                            |

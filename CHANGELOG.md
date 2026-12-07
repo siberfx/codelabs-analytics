@@ -3,6 +3,12 @@
 All notable changes to `siberfx/codelab-stats` are documented here.
 This project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `key_file` config (`CODELAB_STATS_KEY_FILE`): read the API key from a file, such as a Docker or Kubernetes secret, so `php artisan config:cache` stores only the path and never the key. It wins over `key`; a missing, unreadable or empty file throws `MissingConfiguration` naming the path.
+
 ## [1.3.0] - 2026-10-28
 
 ### Removed

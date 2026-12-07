@@ -10,10 +10,16 @@ return [
     | Create an API key in your CodeLabs Analytics account. The website ID is
     | the numeric ID of the site to report on — run
     | `php artisan codelab-stats:websites` to list the ones your key can see.
+    | To keep the key out of `bootstrap/cache/config.php` (written by
+    | `php artisan config:cache`), point `key_file` at a file that holds only
+    | the key, e.g. a Docker or Kubernetes secret. When set, it wins over
+    | `key`, and only its path ends up in the cached config.
     |
     */
 
     'key' => env('CODELAB_STATS_KEY'),
+
+    'key_file' => env('CODELAB_STATS_KEY_FILE'),
 
     'website_id' => env('CODELAB_STATS_WEBSITE_ID'),
 
