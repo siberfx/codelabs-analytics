@@ -8,6 +8,7 @@ This project follows [Semantic Versioning](https://semver.org).
 ### Added
 
 - `key_file` config (`CODELAB_STATS_KEY_FILE`): read the API key from a file, such as a Docker or Kubernetes secret, so `php artisan config:cache` stores only the path and never the key. It wins over `key`; a missing, unreadable or empty file throws `MissingConfiguration` naming the path.
+- Rate limiting on the JSON routes: `routes.rate_limit` (`CODELAB_STATS_RATE_LIMIT`, default **60** requests per minute per user, or per IP for guests). Extra requests get a **429**. Set it to `0` to turn the limiter off. If you enabled the routes before, they are now limited by default.
 
 ## [1.3.0] - 2026-10-28
 

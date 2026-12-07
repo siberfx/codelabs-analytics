@@ -3,7 +3,11 @@
 namespace Siberfx\CodelabStats;
 
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Siberfx\CodelabStats\Console\ListWebsitesCommand;
@@ -12,6 +16,9 @@ use Siberfx\CodelabStats\Http\Controllers\StatsController;
 
 class CodelabStatsServiceProvider extends ServiceProvider
 {
+    /** Name of the rate limiter applied to the JSON routes. */
+    public const string RATE_LIMITER = 'codelab-stats';
+
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/codelab-stats.php', 'codelab-stats');
@@ -45,8 +52,18 @@ class CodelabStatsServiceProvider extends ServiceProvider
             return;
         }
 
+        $middleware = (array) ($routes['middleware'] ?? ['web', 'auth']);
+        $perMinute = (int) ($routes['rate_limit'] ?? 60);
+
+        if ($perMinute > 0) {
+            RateLimiter::for(self::RATE_LIMITER, fn (Request $request) => Limit::perMinute($perMinute)
+                ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+            $middleware[] = ThrottleRequests::class.':'.self::RATE_LIMITER;
+        }
+
         Route::prefix($routes['prefix'] ?? 'codelab-stats')
-            ->middleware($routes['middleware'] ?? ['web', 'auth'])
+            ->middleware($middleware)
             ->name($routes['name'] ?? 'codelab-stats.')
             ->group(function (): void {
                 Route::get('summary', [StatsController::class, 'summary'])->name('summary');

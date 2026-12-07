@@ -60,6 +60,10 @@ return [
     | They expose your analytics, so they are off by default and sit behind
     | the given middleware when enabled.
     |
+    | `rate_limit` caps requests per minute for each user (or IP address when
+    | nobody is signed in), so a busy dashboard cannot burn through your
+    | CodeLabs quota. Set it to 0 to turn the limiter off.
+    |
     */
 
     'routes' => [
@@ -67,6 +71,7 @@ return [
         'prefix' => 'codelab-stats',
         'middleware' => ['web', 'auth'],
         'name' => 'codelab-stats.',
+        'rate_limit' => (int) env('CODELAB_STATS_RATE_LIMIT', 60),
     ],
 
 ];

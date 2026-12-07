@@ -214,6 +214,21 @@ body, so your front end can show what went wrong:
 A missing key or website ID answers **503**. The API's own status is never passed through as the
 response status: a CodeLabs 401 would otherwise look like an expired session to your front end.
 
+### Rate limiting
+
+Each user (or IP address, when nobody is signed in) may call the routes **60 times per minute**.
+Further requests get a **429** until the minute is up, so a busy dashboard can't burn through your
+CodeLabs quota or get your API key throttled. Change the limit, or turn it off with `0`:
+
+```dotenv
+CODELAB_STATS_RATE_LIMIT=120
+```
+
+The limiter is registered as `codelab-stats`, so you can redefine it with `RateLimiter::for()` in
+your own service provider if you need different rules.
+
+### Access
+
 **These routes expose your analytics.** They use the `web` and `auth` middleware by default; tighten
 that in `config/codelab-stats.php` (for example `['web', 'auth', 'can:view-analytics']`). You can
 change the prefix and route names there too.
@@ -233,6 +248,7 @@ change the prefix and route names there too.
 | `cache.ttl.historical`   | —                            | `300` seconds                           |
 | `routes.enabled`         | `CODELAB_STATS_ROUTES`       | `false`                                 |
 | `routes.middleware`      | —                            | `['web', 'auth']`                       |
+| `routes.rate_limit`      | `CODELAB_STATS_RATE_LIMIT`   | `60` requests per minute (`0` = off)    |
 
 ## Testing
 
