@@ -88,6 +88,11 @@ Dates can be `Y-m-d` strings or any `DateTimeInterface` (Carbon included).
 `pageviews` and `visitors` are the sums of the daily rows; `summary()` fetches up to 100 of them,
 so keep summary ranges to 100 days or less.
 
+The summary needs six reports. Those already in the cache (including ones fetched earlier with
+`stats()`) come from the cache; the rest are fetched **in parallel** with `Http::pool()`, so a cold
+summary takes about as long as the slowest single report rather than all six in a row. Reports that
+succeed are cached even if another one fails; the first failure is then thrown.
+
 ### A single report
 
 ```php

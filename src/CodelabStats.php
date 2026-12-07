@@ -6,7 +6,10 @@ use DateTimeInterface;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Psr\Log\LoggerInterface;
 use Siberfx\CodelabStats\Exceptions\CircuitOpen;
@@ -241,11 +244,15 @@ class CodelabStats
      */
     public function summary(DateTimeInterface|string $from, DateTimeInterface|string $to): array
     {
-        $rows = [];
+        $queries = [];
 
-        foreach (self::SUMMARY_METRICS as $key => [$name, $perPage]) {
-            $rows[$key] = $this->rows($this->stats($name, $from, $to, ['per_page' => $perPage]));
+        foreach (self::SUMMARY_METRICS as $key => [$report, $perPage]) {
+            $queries[$key] = ['name' => $report->value, 'from' => $this->date($from), 'to' => $this->date($to), 'per_page' => $perPage];
         }
+
+        // Cached metrics come from the cache; the rest are fetched in parallel.
+        $bodies = $this->rememberMany("stats/{$this->websiteId()}", $queries, $this->ttlFor($this->date($to)));
+        $rows = array_map($this->rows(...), $bodies);
 
         return [
             'pageviews' => $this->total($rows['pageviews']),
@@ -292,35 +299,85 @@ class CodelabStats
      */
     private function remember(string $path, array $query, int $ttl): array
     {
-        if (! ($this->config['cache']['enabled'] ?? true) || $ttl <= 0) {
-            return $this->send($path, $query);
+        return $this->rememberMany($path, [$query], $ttl)[0];
+    }
+
+    /**
+     * Serves what it can from the cache and fetches the rest, in parallel when
+     * there is more than one. Successful bodies are cached even when another
+     * request fails; the first failure is then thrown. Failures are never cached.
+     *
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, array<string, mixed>>  $queries
+     * @return array<TKey, array<string, mixed>>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
+     * @throws CircuitOpen
+     */
+    private function rememberMany(string $path, array $queries, int $ttl): array
+    {
+        $useCache = ($this->config['cache']['enabled'] ?? true) && $ttl > 0;
+        $bodies = [];
+
+        if ($useCache) {
+            foreach ($queries as $i => $query) {
+                // A broken cache store must not take the stats down with it: fall back to a live fetch.
+                try {
+                    $cached = $this->cache->get($this->cacheKey($path, $query));
+                } catch (Throwable $e) {
+                    $this->cacheFailed($e);
+                    $useCache = false;
+
+                    break;
+                }
+
+                if (is_array($cached)) {
+                    $bodies[$i] = $cached;
+                }
+            }
         }
 
-        $key = $this->cacheKey($path, $query);
+        $missing = array_diff_key($queries, $bodies);
 
-        // A broken cache store must not take the stats down with it: fall back to a live fetch.
-        try {
-            $cached = $this->cache->get($key);
-        } catch (Throwable $e) {
-            $this->cacheFailed($e);
-
-            return $this->send($path, $query);
+        if ($missing === []) {
+            return $this->inOrder($queries, $bodies);
         }
 
-        if (is_array($cached)) {
-            return $cached;
+        [$fetched, $error] = $this->sendMany($path, $missing);
+
+        foreach ($fetched as $i => $body) {
+            $bodies[$i] = $body;
+
+            if ($useCache) {
+                try {
+                    $this->cache->put($this->cacheKey($path, $queries[$i]), $body, $ttl);
+                } catch (Throwable $e) {
+                    $this->cacheFailed($e);
+                    $useCache = false;
+                }
+            }
         }
 
-        // send() throws on failure, so errors are never cached.
-        $body = $this->send($path, $query);
-
-        try {
-            $this->cache->put($key, $body, $ttl);
-        } catch (Throwable $e) {
-            $this->cacheFailed($e);
+        if ($error !== null) {
+            throw $error;
         }
 
-        return $body;
+        return $this->inOrder($queries, $bodies);
+    }
+
+    /**
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $queries
+     * @param  array<TKey, array<string, mixed>>  $bodies
+     * @return array<TKey, array<string, mixed>>
+     */
+    private function inOrder(array $queries, array $bodies): array
+    {
+        return array_replace(array_intersect_key($queries, $bodies), $bodies);
     }
 
     private function cacheFailed(Throwable $e): void
@@ -360,27 +417,124 @@ class CodelabStats
         $breaker = $this->circuitBreaker();
         $breaker->guard();
 
-        $key = $this->apiKey();
+        $request = $this->configure($this->http->acceptJson());
         $started = hrtime(true);
 
         try {
-            $response = $this->http
-                ->baseUrl($this->baseUrl())
-                ->withToken($key)
-                ->acceptJson()
-                ->timeout((int) ($this->config['timeout'] ?? 10))
-                ->get($path, $query);
+            $result = $request->get($path, $query);
         } catch (ConnectionException $e) {
-            $breaker->failure();
-            $this->audit($path, $query, 'connection_error', $started);
-
-            throw $e;
+            $result = $e;
         }
 
-        $breaker->record($response);
-        $this->audit($path, $query, $response->status(), $started);
+        return $this->handle($result, $path, $query, $started, $breaker);
+    }
 
-        return $response->throw()->json() ?? [];
+    /**
+     * Sends several requests to one endpoint concurrently (Http::pool).
+     * A batch counts as one success or one failure for the circuit breaker.
+     *
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, array<string, mixed>>  $queries
+     * @return array{0: array<TKey, array<string, mixed>>, 1: RequestException|ConnectionException|null}
+     *
+     * @throws MissingConfiguration
+     * @throws CircuitOpen
+     */
+    private function sendMany(string $path, array $queries): array
+    {
+        if (count($queries) === 1) {
+            $i = array_key_first($queries);
+
+            try {
+                return [[$i => $this->send($path, $queries[$i])], null];
+            } catch (RequestException|ConnectionException $e) {
+                return [[], $e];
+            }
+        }
+
+        $breaker = $this->circuitBreaker();
+        $breaker->guard();
+
+        $this->apiKey(); // fail on a missing key before any request is built
+        $started = hrtime(true);
+
+        try {
+            $results = $this->http->pool(function (Pool $pool) use ($path, $queries): void {
+                foreach ($queries as $i => $query) {
+                    $this->configure($pool->as((string) $i))->get($path, $query);
+                }
+            });
+        } catch (ConnectionException $e) {
+            $results = array_fill_keys(array_map(strval(...), array_keys($queries)), $e);
+        }
+
+        $bodies = [];
+        $error = null;
+        $failed = false;
+
+        foreach ($queries as $i => $query) {
+            $result = $results[(string) $i] ?? new ConnectionException('CodeLabs Analytics sent no response.');
+            $failed = $failed || $this->countsAsFailure($result);
+
+            try {
+                $bodies[$i] = $this->handle($result, $path, $query, $started);
+            } catch (RequestException|ConnectionException $e) {
+                $error ??= $e;
+            }
+        }
+
+        $failed ? $breaker->failure() : $breaker->success();
+
+        return [$bodies, $error];
+    }
+
+    private function configure(PendingRequest $request): PendingRequest
+    {
+        return $request
+            ->baseUrl($this->baseUrl())
+            ->withToken($this->apiKey())
+            ->acceptJson()
+            ->timeout((int) ($this->config['timeout'] ?? 10));
+    }
+
+    private function countsAsFailure(mixed $result): bool
+    {
+        return $result instanceof ConnectionException
+            || ($result instanceof Response && ($result->serverError() || $result->status() === 429));
+    }
+
+    /**
+     * Records the outcome (circuit breaker, audit log) and returns the body,
+     * or throws for a failed response or a connection error.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     */
+    private function handle(mixed $result, string $path, array $query, int|float $started, ?CircuitBreaker $breaker = null): array
+    {
+        if ($result instanceof Throwable) {
+            if ($result instanceof ConnectionException) {
+                $breaker?->failure();
+                $this->audit($path, $query, 'connection_error', $started);
+            }
+
+            throw $result;
+        }
+
+        if (! $result instanceof Response) {
+            throw new ConnectionException('CodeLabs Analytics sent no response.');
+        }
+
+        $breaker?->record($result);
+        $this->audit($path, $query, $result->status(), $started);
+
+        $body = $result->throw()->json();
+
+        return is_array($body) ? $body : [];
     }
 
     /** @param  array<string, mixed>  $query */
