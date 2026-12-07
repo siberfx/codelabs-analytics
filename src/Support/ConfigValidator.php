@@ -49,6 +49,14 @@ class ConfigValidator
             $errors[] = 'routes.rate_limit must be a whole number of requests per minute, 0 or more, got '.$this->show($rateLimit).'. Check CODELAB_STATS_RATE_LIMIT.';
         }
 
+        foreach (['threshold' => 'CODELAB_STATS_CIRCUIT_THRESHOLD', 'cooldown' => 'CODELAB_STATS_CIRCUIT_COOLDOWN'] as $setting => $env) {
+            $value = $this->config['circuit_breaker'][$setting] ?? 1;
+
+            if (! $this->isWholeNumber($value, min: 1)) {
+                $errors[] = "circuit_breaker.{$setting} must be a whole number above 0, got ".$this->show($value).". Check {$env}.";
+            }
+        }
+
         return $errors;
     }
 

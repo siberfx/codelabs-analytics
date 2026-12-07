@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Siberfx\CodelabStats\CodelabStats;
+use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
 use Siberfx\CodelabStats\Report;
 
@@ -71,7 +72,7 @@ class StatsCommand extends Command
             $rows = $client->stats($input['name'], $input['from'], $input['to'], $params)['data'] ?? [];
 
             $this->components->info("{$input['name']} for website {$client->websiteId()}, {$input['from']} to {$input['to']}");
-        } catch (MissingConfiguration $e) {
+        } catch (MissingConfiguration|CircuitOpen $e) {
             $this->components->error($e->getMessage());
 
             return self::FAILURE;

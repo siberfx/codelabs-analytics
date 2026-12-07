@@ -53,6 +53,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Circuit breaker
+    |--------------------------------------------------------------------------
+    |
+    | When CodeLabs keeps failing (5xx, 429 or unreachable), stop calling it
+    | for a while instead of hammering it. After `threshold` failures in a row,
+    | calls throw CircuitOpen for `cooldown` seconds without reaching the API.
+    |
+    */
+
+    'circuit_breaker' => [
+        'enabled' => (bool) env('CODELAB_STATS_CIRCUIT_BREAKER', false),
+        'threshold' => (int) env('CODELAB_STATS_CIRCUIT_THRESHOLD', 5),
+        'cooldown' => (int) env('CODELAB_STATS_CIRCUIT_COOLDOWN', 60),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | JSON routes
     |--------------------------------------------------------------------------
     |

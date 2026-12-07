@@ -17,11 +17,13 @@ This project follows [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Cache keys now include the website ID: `{prefix}:{websiteId}:{hash}`. Entries cached by 1.3.0 are not reused; they expire on their own.
+- `codelab-stats:websites` reports an unreachable API instead of crashing.
 - When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.
 - Tests for edge cases: timeouts and CodeLabs 5xx errors on the routes, a broken cache store, empty summaries, string website IDs.
 - Static analysis with PHPStan (Larastan) at level 6: `composer analyse`, `composer check`, and a GitHub Actions workflow. Array shapes in the client and facade docblocks are now typed, and `summary()` ignores malformed rows instead of failing on them.
 - Code style with Laravel Pint (`pint.json`, Laravel preset): `composer lint` and `composer lint:check`, checked in CI and by `composer check`.
 - `cache.prefix` can be set with `CODELAB_STATS_CACHE_PREFIX`, for apps that share a cache store.
+- Optional circuit breaker (`circuit_breaker.enabled`, off by default): after `threshold` (5) 5xx, 429 or connection failures in a row, calls throw `CircuitOpen` for `cooldown` (60) seconds without reaching CodeLabs, and a warning is logged. The routes answer **503** with `Retry-After`; the commands print the message and exit with 1.
 
 ## [1.3.0] - 2026-10-28
 

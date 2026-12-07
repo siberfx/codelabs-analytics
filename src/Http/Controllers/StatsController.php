@@ -11,6 +11,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Siberfx\CodelabStats\CodelabStats;
+use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
 use Siberfx\CodelabStats\Report;
 
@@ -67,6 +68,8 @@ class StatsController extends Controller
             return response()->json($call());
         } catch (MissingConfiguration $e) {
             return response()->json(['message' => $e->getMessage()], 503);
+        } catch (CircuitOpen $e) {
+            return response()->json(['message' => $e->getMessage()], 503, ['Retry-After' => (string) $e->retryAfter]);
         } catch (RequestException $e) {
             return response()->json([
                 'message' => $this->describe($client, $e),

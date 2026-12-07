@@ -3,8 +3,10 @@
 namespace Siberfx\CodelabStats\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Siberfx\CodelabStats\CodelabStats;
+use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
 
 class ListWebsitesCommand extends Command
@@ -23,12 +25,16 @@ class ListWebsitesCommand extends Command
 
         try {
             $sites = $client->websites($params)['data'] ?? [];
-        } catch (MissingConfiguration $e) {
+        } catch (MissingConfiguration|CircuitOpen $e) {
             $this->components->error($e->getMessage());
 
             return self::FAILURE;
         } catch (RequestException $e) {
             $this->components->error('CodeLabs Analytics answered '.$e->response->status().': '.json_encode($e->response->json('message')));
+
+            return self::FAILURE;
+        } catch (ConnectionException) {
+            $this->components->error('CodeLabs Analytics could not be reached.');
 
             return self::FAILURE;
         }

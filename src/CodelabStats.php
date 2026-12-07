@@ -9,7 +9,9 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Psr\Log\LoggerInterface;
+use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
+use Siberfx\CodelabStats\Support\CircuitBreaker;
 use Throwable;
 
 /**
@@ -69,6 +71,7 @@ class CodelabStats
      * @throws RequestException
      * @throws ConnectionException
      * @throws MissingConfiguration
+     * @throws CircuitOpen
      */
     public function websites(array $params = []): array
     {
@@ -85,6 +88,7 @@ class CodelabStats
      * @throws RequestException
      * @throws ConnectionException
      * @throws MissingConfiguration
+     * @throws CircuitOpen
      */
     public function stats(Report|string $name, DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
@@ -231,6 +235,7 @@ class CodelabStats
      * @throws RequestException
      * @throws ConnectionException
      * @throws MissingConfiguration
+     * @throws CircuitOpen
      */
     public function summary(DateTimeInterface|string $from, DateTimeInterface|string $to): array
     {
@@ -346,17 +351,39 @@ class CodelabStats
      * @throws RequestException
      * @throws ConnectionException
      * @throws MissingConfiguration
+     * @throws CircuitOpen
      */
     private function send(string $path, array $query): array
     {
-        return $this->http
-            ->baseUrl($this->baseUrl())
-            ->withToken($this->apiKey())
-            ->acceptJson()
-            ->timeout((int) ($this->config['timeout'] ?? 10))
-            ->get($path, $query)
-            ->throw()
-            ->json() ?? [];
+        $breaker = $this->circuitBreaker();
+        $breaker->guard();
+
+        try {
+            $response = $this->http
+                ->baseUrl($this->baseUrl())
+                ->withToken($this->apiKey())
+                ->acceptJson()
+                ->timeout((int) ($this->config['timeout'] ?? 10))
+                ->get($path, $query);
+        } catch (ConnectionException $e) {
+            $breaker->failure();
+
+            throw $e;
+        }
+
+        $breaker->record($response);
+
+        return $response->throw()->json() ?? [];
+    }
+
+    private function circuitBreaker(): CircuitBreaker
+    {
+        return new CircuitBreaker(
+            $this->cache,
+            (array) ($this->config['circuit_breaker'] ?? []),
+            (string) ($this->config['cache']['prefix'] ?? 'codelab-stats'),
+            $this->logger,
+        );
     }
 
     /**

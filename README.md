@@ -215,6 +215,24 @@ and nothing is cached. A missing key or website ID throws
 If the cache store itself fails (Redis is down, for example), the client logs a warning and fetches
 live from CodeLabs instead of failing.
 
+### Circuit breaker
+
+When CodeLabs is down, every page that shows stats would otherwise wait for a timeout and hit the
+struggling API again. Turn on the circuit breaker to pause calls after repeated failures:
+
+```dotenv
+CODELAB_STATS_CIRCUIT_BREAKER=true
+CODELAB_STATS_CIRCUIT_THRESHOLD=5   # failures in a row before it opens
+CODELAB_STATS_CIRCUIT_COOLDOWN=60   # seconds to pause
+```
+
+5xx and 429 responses and connection errors count as failures; any other answer resets the count.
+While the circuit is open, calls throw `Siberfx\CodelabStats\Exceptions\CircuitOpen` (its
+`retryAfter` property holds the seconds left) without reaching CodeLabs, and a warning is logged
+when it opens. After the cooldown one call is let through: if it succeeds the circuit closes, if it
+fails it opens again straight away. The state is kept in the package's cache store, so all workers
+share it.
+
 ## JSON routes (optional)
 
 For a JavaScript dashboard, turn on the built-in endpoints:
@@ -243,7 +261,8 @@ body, so your front end can show what went wrong:
 }
 ```
 
-A missing key or website ID answers **503**. The API's own status is never passed through as the
+A missing key or website ID answers **503**, and so does an open circuit breaker (with a
+`Retry-After` header). The API's own status is never passed through as the
 response status: a CodeLabs 401 would otherwise look like an expired session to your front end.
 
 ### Rate limiting
@@ -285,6 +304,9 @@ work before you configure the package; the client throws `MissingConfiguration` 
 | `cache.prefix`           | `CODELAB_STATS_CACHE_PREFIX` | `codelab-stats`                         |
 | `cache.ttl.live`         | —                            | `30` seconds                            |
 | `cache.ttl.historical`   | —                            | `300` seconds                           |
+| `circuit_breaker.enabled`   | `CODELAB_STATS_CIRCUIT_BREAKER`   | `false`                            |
+| `circuit_breaker.threshold` | `CODELAB_STATS_CIRCUIT_THRESHOLD` | `5` failures in a row              |
+| `circuit_breaker.cooldown`  | `CODELAB_STATS_CIRCUIT_COOLDOWN`  | `60` seconds                       |
 | `routes.enabled`         | `CODELAB_STATS_ROUTES`       | `false`                                 |
 | `routes.middleware`      | —                            | `['web', 'auth']`                       |
 | `routes.rate_limit`      | `CODELAB_STATS_RATE_LIMIT`   | `60` requests per minute (`0` = off)    |
