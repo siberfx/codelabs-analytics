@@ -49,6 +49,12 @@ class ConfigValidator
             $errors[] = 'routes.rate_limit must be a whole number of requests per minute, 0 or more, got '.$this->show($rateLimit).'. Check CODELAB_STATS_RATE_LIMIT.';
         }
 
+        $maxRange = $this->config['routes']['max_range_days'] ?? 0;
+
+        if (! $this->isWholeNumber($maxRange, min: 0)) {
+            $errors[] = 'routes.max_range_days must be a whole number of days, 0 or more, got '.$this->show($maxRange).'. Check CODELAB_STATS_MAX_RANGE_DAYS.';
+        }
+
         foreach (['threshold' => 'CODELAB_STATS_CIRCUIT_THRESHOLD', 'cooldown' => 'CODELAB_STATS_CIRCUIT_COOLDOWN'] as $setting => $env) {
             $value = $this->config['circuit_breaker'][$setting] ?? 1;
 

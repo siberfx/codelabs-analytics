@@ -18,6 +18,7 @@ This project follows [Semantic Versioning](https://semver.org).
 
 - Cache keys now include the website ID: `{prefix}:{websiteId}:{hash}`. Entries cached by 1.3.0 are not reused; they expire on their own.
 - `codelab-stats:websites` reports an unreachable API instead of crashing.
+- The routes reject `page` above **1000** and ranges longer than `routes.max_range_days` (`CODELAB_STATS_MAX_RANGE_DAYS`, default **731** days; `0` removes the cap) with a **422**.
 - Tests that the routes answer `GET`/`HEAD` only (anything else is a **405**), and the README documents them as read-only.
 - `summary()` fetches the reports that aren't cached in parallel (`Http::pool()`) instead of one after another, and caches the ones that succeed even when another fails. For the circuit breaker a summary counts as one call.
 - When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.

@@ -270,6 +270,10 @@ The stats route forwards only `search`, `search_by`, `sort_by`, `sort`, `per_pag
 besides `name`, `from` and `to`. It checks them against the values in the table above. An unknown report or
 an unsupported value gets a normal Laravel **422** and never reaches CodeLabs.
 
+Both routes also limit the input: `page` may be at most **1000**, and `from` and `to` may be at most
+**731 days** (two years) apart. Change the range cap with `CODELAB_STATS_MAX_RANGE_DAYS`, or set it
+to `0` to remove it.
+
 When CodeLabs fails, the routes answer **502** with a readable message and the API's own status and
 body, so your front end can show what went wrong:
 
@@ -336,6 +340,7 @@ work before you configure the package; the client throws `MissingConfiguration` 
 | `routes.enabled`         | `CODELAB_STATS_ROUTES`       | `false`                                 |
 | `routes.middleware`      | —                            | `['web', 'auth']`                       |
 | `routes.rate_limit`      | `CODELAB_STATS_RATE_LIMIT`   | `60` requests per minute (`0` = off)    |
+| `routes.max_range_days`  | `CODELAB_STATS_MAX_RANGE_DAYS` | `731` days (`0` = no cap)             |
 
 Cache keys look like `{prefix}:{websiteId}:{hash}`, where the hash covers the base URL, the report
 and its options. If several apps share one cache store, give each its own `CODELAB_STATS_CACHE_PREFIX`.

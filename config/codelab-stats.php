@@ -102,6 +102,8 @@ return [
     | nobody is signed in), so a busy dashboard cannot burn through your
     | CodeLabs quota. Set it to 0 to turn the limiter off.
     |
+    | `max_range_days` caps how far apart `from` and `to` may be (0 = no cap).
+    |
     */
 
     'routes' => [
@@ -110,6 +112,7 @@ return [
         'middleware' => ['web', 'auth'],
         'name' => 'codelab-stats.',
         'rate_limit' => (int) env('CODELAB_STATS_RATE_LIMIT', 60),
+        'max_range_days' => (int) env('CODELAB_STATS_MAX_RANGE_DAYS', 731),
     ],
 
 ];

@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Siberfx\CodelabStats\CodelabStats;
 use Siberfx\CodelabStats\Exceptions\CircuitOpen;
@@ -29,12 +30,12 @@ class StatsController extends Controller
     /** Query parameters forwarded to the stats endpoint besides name/from/to. */
     private const array FORWARDED = ['search', 'search_by', 'sort_by', 'sort', 'per_page', 'page'];
 
+    /** Highest result page the stats route accepts. */
+    public const int MAX_PAGE = 1000;
+
     public function summary(Request $request, CodelabStats $client): JsonResponse
     {
-        $range = $request->validate([
-            'from' => ['required', 'date_format:Y-m-d'],
-            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-        ]);
+        $range = $request->validate($this->rangeRules($request));
 
         return $this->audited($request, $range, $this->proxy($client, fn () => $client->summary($range['from'], $range['to'])));
     }
@@ -44,14 +45,13 @@ class StatsController extends Controller
         // Mirrors the API's own rules, so bad input is a local 422 rather than a 502 from CodeLabs.
         $input = $request->validate([
             'name' => ['required', Rule::enum(Report::class)],
-            'from' => ['required', 'date_format:Y-m-d'],
-            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+            ...$this->rangeRules($request),
             'search' => ['sometimes', 'string', 'max:255'],
             'search_by' => ['sometimes', Rule::in(Report::SEARCH_BY)],
             'sort_by' => ['sometimes', Rule::in(Report::SORT_BY)],
             'sort' => ['sometimes', Rule::in(Report::SORT)],
             'per_page' => ['sometimes', 'integer', Rule::in(Report::PER_PAGE)],
-            'page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:'.self::MAX_PAGE],
         ]);
 
         return $this->audited($request, $input, $this->proxy($client, fn () => $client->stats(
@@ -60,6 +60,34 @@ class StatsController extends Controller
             $input['to'],
             Arr::only($input, self::FORWARDED),
         )));
+    }
+
+    /**
+     * `from` and `to` as Y-m-d, in order, at most `routes.max_range_days` apart.
+     *
+     * @return array<string, list<mixed>>
+     */
+    private function rangeRules(Request $request): array
+    {
+        $maxDays = (int) config('codelab-stats.routes.max_range_days', 731);
+
+        return [
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from', function (string $attribute, mixed $value, Closure $fail) use ($request, $maxDays): void {
+                $from = $request->input('from');
+
+                if ($maxDays <= 0 || ! is_string($from) || ! is_string($value)) {
+                    return;
+                }
+
+                $start = Carbon::createFromFormat('!Y-m-d', $from);
+                $end = Carbon::createFromFormat('!Y-m-d', $value);
+
+                if ($start && $end && $start->diffInDays($end) > $maxDays) {
+                    $fail("The range may span at most {$maxDays} days.");
+                }
+            }],
+        ];
     }
 
     /** @param  array<string, mixed>  $input */
