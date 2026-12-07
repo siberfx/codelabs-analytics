@@ -147,6 +147,38 @@ Options accepted by the API:
 These values are also available as `Report::SEARCH_BY`, `Report::SORT_BY`, `Report::SORT` and
 `Report::PER_PAGE`.
 
+### Typed responses
+
+Every array method has a typed twin that returns a read-only object instead:
+
+| Array method | Typed method    | Returns                         |
+| ------------ | --------------- | ------------------------------- |
+| `stats()`    | `report()`      | `Data\StatsReport` (of `Data\Row`) |
+| `summary()`  | `dashboard()`   | `Data\DashboardSummary`         |
+| `websites()` | `websiteList()` | `Data\WebsiteList` (of `Data\Website`) |
+
+```php
+$report = CodelabStats::report(Report::Page, '2026-09-01', '2026-09-30', ['per_page' => 25]);
+
+foreach ($report as $row) {
+    echo "{$row->value}: {$row->count}";   // Row has string $value and int $count
+}
+
+$report->total();     // sum of the counts
+$report->raw;         // the response body as the API sent it
+
+$dashboard = CodelabStats::dashboard('2026-09-01', now());
+$dashboard->pageviews;           // int
+$dashboard->countries[0]->value; // 'NL'
+
+CodelabStats::websiteList()->find(13)?->domain;
+```
+
+They're the same calls with the same caching; only the return type differs. The array methods are
+unchanged, so you can switch one call at a time. Each object has `toArray()` and serializes to JSON:
+`StatsReport` and `WebsiteList` give back the raw body, `DashboardSummary` the same shape as
+`summary()`.
+
 ### From the command line
 
 Check any report for a site without writing code:

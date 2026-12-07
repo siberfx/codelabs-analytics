@@ -12,6 +12,9 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Psr\Log\LoggerInterface;
+use Siberfx\CodelabStats\Data\DashboardSummary;
+use Siberfx\CodelabStats\Data\StatsReport;
+use Siberfx\CodelabStats\Data\WebsiteList;
 use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
 use Siberfx\CodelabStats\Support\AuditLog;
@@ -262,6 +265,49 @@ class CodelabStats
             'devices' => $rows['devices'],
             'referrers' => $rows['referrers'],
         ];
+    }
+
+    /**
+     * stats() as a typed StatsReport (rows as Row objects, raw body kept).
+     *
+     * @param  array<string, mixed>  $params
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
+     * @throws CircuitOpen
+     */
+    public function report(Report|string $name, DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): StatsReport
+    {
+        return StatsReport::fromArray($this->stats($name, $from, $to, $params));
+    }
+
+    /**
+     * summary() as a typed DashboardSummary.
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
+     * @throws CircuitOpen
+     */
+    public function dashboard(DateTimeInterface|string $from, DateTimeInterface|string $to): DashboardSummary
+    {
+        return DashboardSummary::fromArray($this->summary($from, $to));
+    }
+
+    /**
+     * websites() as a typed WebsiteList.
+     *
+     * @param  array<string, mixed>  $params
+     *
+     * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
+     * @throws CircuitOpen
+     */
+    public function websiteList(array $params = []): WebsiteList
+    {
+        return WebsiteList::fromArray($this->websites($params));
     }
 
     /**

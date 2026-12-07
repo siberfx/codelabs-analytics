@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\Facade;
  * @method static array<string, mixed> referrers(\DateTimeInterface|string $from, \DateTimeInterface|string $to, array<string, mixed> $params = [])
  * @method static array<string, mixed> screenResolutions(\DateTimeInterface|string $from, \DateTimeInterface|string $to, array<string, mixed> $params = [])
  * @method static array<string, mixed> visitors(\DateTimeInterface|string $from, \DateTimeInterface|string $to, array<string, mixed> $params = [])
+ * @method static \Siberfx\CodelabStats\Data\StatsReport report(\Siberfx\CodelabStats\Report|string $name, \DateTimeInterface|string $from, \DateTimeInterface|string $to, array<string, mixed> $params = [])
+ * @method static \Siberfx\CodelabStats\Data\DashboardSummary dashboard(\DateTimeInterface|string $from, \DateTimeInterface|string $to)
+ * @method static \Siberfx\CodelabStats\Data\WebsiteList websiteList(array<string, mixed> $params = [])
  *
  * @see \Siberfx\CodelabStats\CodelabStats
  */
