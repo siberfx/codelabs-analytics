@@ -312,6 +312,34 @@ your own service provider if you need different rules.
 that in `config/codelab-stats.php` (for example `['web', 'auth', 'can:view-analytics']`). You can
 change the prefix and route names there too.
 
+## Production checklist
+
+Before you go live, go through this list:
+
+1. **Keep the key out of the config cache.** Use `CODELAB_STATS_KEY_FILE` pointing at a secret file
+   (see [Keeping the key out of the config cache](#keeping-the-key-out-of-the-config-cache)),
+   especially if you run `php artisan config:cache` on a shared server.
+2. **Use a read-only key and rotate it.** Create a key that can only read stats, rotate it on a
+   schedule (every 90 days, for example) and right away when someone with access leaves. With
+   `key_file` you can swap the file without redeploying.
+3. **Lock down the routes, or leave them off.** They're off by default. If you turn them on, add an
+   authorization check to the middleware, for example `['web', 'auth', 'can:view-analytics']`.
+4. **Keep rate limiting on.** The default 60 requests per minute per user suits most dashboards;
+   lower it if your CodeLabs plan has a tight quota.
+5. **Use a shared cache store.** Point `CODELAB_STATS_CACHE_STORE` at Redis or Memcached so every
+   server and worker shares the cache and the circuit breaker state. Give each app its own
+   `CODELAB_STATS_CACHE_PREFIX` if they share a store.
+6. **Turn on the circuit breaker** (`CODELAB_STATS_CIRCUIT_BREAKER=true`) so a CodeLabs outage doesn't
+   slow every page down.
+7. **Turn on the audit log** (`CODELAB_STATS_AUDIT=true`) with a dedicated channel if you need to know
+   who read your analytics.
+8. **Run the health check on deploy.** Add `php artisan codelab-stats:check` to your deploy script or
+   CI/CD pipeline; it exits with 1 when something is wrong.
+9. **Monitor the routes' status codes.** Alert on spikes of **502** (CodeLabs failing or rejecting
+   the key), **503** (missing config or circuit open) and **429** (rate limit too tight, or abuse).
+   Watch the log for `circuit breaker opened` warnings.
+10. **Know how to report a problem.** See [SECURITY.md](SECURITY.md).
+
 ## Configuration
 
 The package checks its config when Laravel boots. A value that is set but wrong (a `base_url` that
@@ -320,27 +348,27 @@ isn't an http(s) URL, a `timeout` of 0, a negative TTL or rate limit) throws
 *missing* key or website ID does not stop Laravel from booting, so `composer install` and CI still
 work before you configure the package; the client throws `MissingConfiguration` when it's used.
 
-| Key                      | Env                          | Default                                 |
-| ------------------------ | ---------------------------- | --------------------------------------- |
-| `key`                    | `CODELAB_STATS_KEY`          | —                                       |
-| `key_file`               | `CODELAB_STATS_KEY_FILE`     | —                                       |
-| `website_id`             | `CODELAB_STATS_WEBSITE_ID`   | —                                       |
-| `base_url`               | `CODELAB_STATS_BASE_URL`     | `https://analytics.code-labs.nl/api/v1` |
-| `timeout`                | `CODELAB_STATS_TIMEOUT`      | `10` seconds                            |
-| `cache.enabled`          | `CODELAB_STATS_CACHE`        | `true`                                  |
-| `cache.store`            | `CODELAB_STATS_CACHE_STORE`  | your default cache store                |
-| `cache.prefix`           | `CODELAB_STATS_CACHE_PREFIX` | `codelab-stats`                         |
-| `cache.ttl.live`         | —                            | `30` seconds                            |
-| `cache.ttl.historical`   | —                            | `300` seconds                           |
-| `circuit_breaker.enabled`   | `CODELAB_STATS_CIRCUIT_BREAKER`   | `false`                            |
-| `circuit_breaker.threshold` | `CODELAB_STATS_CIRCUIT_THRESHOLD` | `5` failures in a row              |
-| `circuit_breaker.cooldown`  | `CODELAB_STATS_CIRCUIT_COOLDOWN`  | `60` seconds                       |
-| `audit.enabled`          | `CODELAB_STATS_AUDIT`        | `false`                                 |
-| `audit.channel`          | `CODELAB_STATS_AUDIT_CHANNEL`| your default log channel                |
-| `routes.enabled`         | `CODELAB_STATS_ROUTES`       | `false`                                 |
-| `routes.middleware`      | —                            | `['web', 'auth']`                       |
-| `routes.rate_limit`      | `CODELAB_STATS_RATE_LIMIT`   | `60` requests per minute (`0` = off)    |
-| `routes.max_range_days`  | `CODELAB_STATS_MAX_RANGE_DAYS` | `731` days (`0` = no cap)             |
+| Key                         | Env                               | Default                                 |
+| --------------------------- | --------------------------------- | --------------------------------------- |
+| `key`                       | `CODELAB_STATS_KEY`               | —                                       |
+| `key_file`                  | `CODELAB_STATS_KEY_FILE`          | —                                       |
+| `website_id`                | `CODELAB_STATS_WEBSITE_ID`        | —                                       |
+| `base_url`                  | `CODELAB_STATS_BASE_URL`          | `https://analytics.code-labs.nl/api/v1` |
+| `timeout`                   | `CODELAB_STATS_TIMEOUT`           | `10` seconds                            |
+| `cache.enabled`             | `CODELAB_STATS_CACHE`             | `true`                                  |
+| `cache.store`               | `CODELAB_STATS_CACHE_STORE`       | your default cache store                |
+| `cache.prefix`              | `CODELAB_STATS_CACHE_PREFIX`      | `codelab-stats`                         |
+| `cache.ttl.live`            | —                                 | `30` seconds                            |
+| `cache.ttl.historical`      | —                                 | `300` seconds                           |
+| `circuit_breaker.enabled`   | `CODELAB_STATS_CIRCUIT_BREAKER`   | `false`                                 |
+| `circuit_breaker.threshold` | `CODELAB_STATS_CIRCUIT_THRESHOLD` | `5` failures in a row                   |
+| `circuit_breaker.cooldown`  | `CODELAB_STATS_CIRCUIT_COOLDOWN`  | `60` seconds                            |
+| `audit.enabled`             | `CODELAB_STATS_AUDIT`             | `false`                                 |
+| `audit.channel`             | `CODELAB_STATS_AUDIT_CHANNEL`     | your default log channel                |
+| `routes.enabled`            | `CODELAB_STATS_ROUTES`            | `false`                                 |
+| `routes.middleware`         | —                                 | `['web', 'auth']`                       |
+| `routes.rate_limit`         | `CODELAB_STATS_RATE_LIMIT`        | `60` requests per minute (`0` = off)    |
+| `routes.max_range_days`     | `CODELAB_STATS_MAX_RANGE_DAYS`    | `731` days (`0` = no cap)               |
 
 Cache keys look like `{prefix}:{websiteId}:{hash}`, where the hash covers the base URL, the report
 and its options. If several apps share one cache store, give each its own `CODELAB_STATS_CACHE_PREFIX`.
