@@ -4,6 +4,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Siberfx\CodelabStats\CodelabStatsServiceProvider;
 
 it('registers no routes by default', function () {
     expect(Route::has('codelab-stats.summary'))->toBeFalse()
@@ -14,7 +15,7 @@ describe('when enabled', function () {
     beforeEach(function () {
         $this->app['config']->set('codelab-stats.routes.enabled', true);
         $this->app['config']->set('codelab-stats.routes.middleware', []);
-        $this->app->getProvider(\Siberfx\CodelabStats\CodelabStatsServiceProvider::class)->boot();
+        $this->app->getProvider(CodelabStatsServiceProvider::class)->boot();
         $this->app['router']->getRoutes()->refreshNameLookups();
     });
 

@@ -293,6 +293,7 @@ work before you configure the package; the client throws `MissingConfiguration` 
 ```bash
 composer test      # Pest
 composer analyse   # PHPStan (Larastan), level 6
+composer lint      # fix code style with Pint (lint:check only reports)
 composer check     # everything CI runs
 ```
 

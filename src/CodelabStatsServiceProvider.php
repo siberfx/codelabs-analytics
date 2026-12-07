@@ -2,8 +2,8 @@
 
 namespace Siberfx\CodelabStats;
 
-use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
