@@ -10,6 +10,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Psr\Log\LoggerInterface;
 use Siberfx\CodelabStats\Console\CheckCommand;
 use Siberfx\CodelabStats\Console\ListWebsitesCommand;
 use Siberfx\CodelabStats\Console\StatsCommand;
@@ -31,6 +32,8 @@ class CodelabStatsServiceProvider extends ServiceProvider
             $app->make(HttpFactory::class),
             $app->make(CacheFactory::class)->store($app['config']->get('codelab-stats.cache.store')),
             $app['config']->get('codelab-stats'),
+            null,
+            $app->make(LoggerInterface::class),
         ));
     }
 

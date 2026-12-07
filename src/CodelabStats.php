@@ -7,7 +7,9 @@ use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
+use Psr\Log\LoggerInterface;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
+use Throwable;
 
 /**
  * Client for the CodeLabs Analytics API (https://analytics.code-labs.nl).
@@ -35,12 +37,13 @@ class CodelabStats
         private readonly CacheRepository $cache,
         private readonly array $config,
         private readonly int|string|null $websiteId = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {}
 
     /** A copy of this client that reports on another website. */
     public function forWebsite(int|string $websiteId): static
     {
-        return new static($this->http, $this->cache, $this->config, $websiteId);
+        return new static($this->http, $this->cache, $this->config, $websiteId, $this->logger);
     }
 
     public function websiteId(): string
@@ -219,8 +222,38 @@ class CodelabStats
             return $this->send($path, $query);
         }
 
-        // remember() stores nothing when the callback throws, so errors are not cached.
-        return $this->cache->remember($this->cacheKey($path, $query), $ttl, fn (): array => $this->send($path, $query));
+        $key = $this->cacheKey($path, $query);
+
+        // A broken cache store must not take the stats down with it: fall back to a live fetch.
+        try {
+            $cached = $this->cache->get($key);
+        } catch (Throwable $e) {
+            $this->cacheFailed($e);
+
+            return $this->send($path, $query);
+        }
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        // send() throws on failure, so errors are never cached.
+        $body = $this->send($path, $query);
+
+        try {
+            $this->cache->put($key, $body, $ttl);
+        } catch (Throwable $e) {
+            $this->cacheFailed($e);
+        }
+
+        return $body;
+    }
+
+    private function cacheFailed(Throwable $e): void
+    {
+        $this->logger?->warning('CodeLabs Analytics: the cache store failed, fetching live instead.', [
+            'exception' => $e->getMessage(),
+        ]);
     }
 
     /** @param  array<string, mixed>  $query */

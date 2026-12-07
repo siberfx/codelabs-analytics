@@ -211,6 +211,9 @@ When the API answers with a 4xx or 5xx, the client throws `Illuminate\Http\Clien
 and nothing is cached. A missing key or website ID throws
 `Siberfx\CodelabStats\Exceptions\MissingConfiguration`.
 
+If the cache store itself fails (Redis is down, for example), the client logs a warning and fetches
+live from CodeLabs instead of failing.
+
 ## JSON routes (optional)
 
 For a JavaScript dashboard, turn on the built-in endpoints:

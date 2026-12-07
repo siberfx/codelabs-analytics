@@ -14,6 +14,11 @@ This project follows [Semantic Versioning](https://semver.org).
 - `Siberfx\CodelabStats\Support\ConfigValidator`, which reports invalid values, missing values and risky setups (an inline key in production, a key and a key file both set, a plain-http base URL).
 - `codelab-stats:check` Artisan command: checks the config, that the API key is accepted, that the key can read the configured website, and that the cache store works. Exits with 1 on failure. `--watch` repeats the check every `--interval` seconds (default 60); `--times` stops after that many checks.
 
+### Changed
+
+- When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.
+- Tests for edge cases: timeouts and CodeLabs 5xx errors on the routes, a broken cache store, empty summaries, string website IDs.
+
 ## [1.3.0] - 2026-10-28
 
 ### Removed
