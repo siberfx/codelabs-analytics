@@ -36,12 +36,15 @@ return [
     | still changing, so it gets the short "live" TTL; a range entirely in the
     | past gets the "historical" TTL. Failed requests are never cached.
     |
+    | Keys look like `{prefix}:{websiteId}:{hash}`. Change the prefix when
+    | several apps share one cache store.
+    |
     */
 
     'cache' => [
         'enabled' => (bool) env('CODELAB_STATS_CACHE', true),
         'store' => env('CODELAB_STATS_CACHE_STORE'),
-        'prefix' => 'codelab-stats',
+        'prefix' => env('CODELAB_STATS_CACHE_PREFIX', 'codelab-stats'),
         'ttl' => [
             'live' => 30,
             'historical' => 300,
@@ -68,7 +71,7 @@ return [
 
     'routes' => [
         'enabled' => (bool) env('CODELAB_STATS_ROUTES', false),
-        'prefix' => 'codelab-stats',
+        'prefix' => env('CODELAB_STATS_CACHE_PREFIX', 'codelab-stats'),
         'middleware' => ['web', 'auth'],
         'name' => 'codelab-stats.',
         'rate_limit' => (int) env('CODELAB_STATS_RATE_LIMIT', 60),

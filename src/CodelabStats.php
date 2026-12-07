@@ -323,14 +323,20 @@ class CodelabStats
         ]);
     }
 
-    /** @param  array<string, mixed>  $query */
+    /**
+     * `{prefix}:{websiteId}:{hash}` — the website ID is spelled out so one site's
+     * entries can be told apart in the store; the hash covers the base URL, path
+     * and the sorted query, so every distinct request gets its own entry.
+     *
+     * @param  array<string, mixed>  $query
+     */
     private function cacheKey(string $path, array $query): string
     {
         ksort($query);
 
         $prefix = $this->config['cache']['prefix'] ?? 'codelab-stats';
 
-        return $prefix.':'.md5($this->baseUrl().'|'.$path.'|'.http_build_query($query));
+        return $prefix.':'.$this->websiteId().':'.md5($this->baseUrl().'|'.$path.'|'.http_build_query($query));
     }
 
     /**

@@ -282,11 +282,15 @@ work before you configure the package; the client throws `MissingConfiguration` 
 | `timeout`                | `CODELAB_STATS_TIMEOUT`      | `10` seconds                            |
 | `cache.enabled`          | `CODELAB_STATS_CACHE`        | `true`                                  |
 | `cache.store`            | `CODELAB_STATS_CACHE_STORE`  | your default cache store                |
+| `cache.prefix`           | `CODELAB_STATS_CACHE_PREFIX` | `codelab-stats`                         |
 | `cache.ttl.live`         | —                            | `30` seconds                            |
 | `cache.ttl.historical`   | —                            | `300` seconds                           |
 | `routes.enabled`         | `CODELAB_STATS_ROUTES`       | `false`                                 |
 | `routes.middleware`      | —                            | `['web', 'auth']`                       |
 | `routes.rate_limit`      | `CODELAB_STATS_RATE_LIMIT`   | `60` requests per minute (`0` = off)    |
+
+Cache keys look like `{prefix}:{websiteId}:{hash}`, where the hash covers the base URL, the report
+and its options. If several apps share one cache store, give each its own `CODELAB_STATS_CACHE_PREFIX`.
 
 ## Testing
 

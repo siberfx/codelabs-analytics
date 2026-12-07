@@ -16,10 +16,12 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- Cache keys now include the website ID: `{prefix}:{websiteId}:{hash}`. Entries cached by 1.3.0 are not reused; they expire on their own.
 - When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.
 - Tests for edge cases: timeouts and CodeLabs 5xx errors on the routes, a broken cache store, empty summaries, string website IDs.
 - Static analysis with PHPStan (Larastan) at level 6: `composer analyse`, `composer check`, and a GitHub Actions workflow. Array shapes in the client and facade docblocks are now typed, and `summary()` ignores malformed rows instead of failing on them.
 - Code style with Laravel Pint (`pint.json`, Laravel preset): `composer lint` and `composer lint:check`, checked in CI and by `composer check`.
+- `cache.prefix` can be set with `CODELAB_STATS_CACHE_PREFIX`, for apps that share a cache store.
 
 ## [1.3.0] - 2026-10-28
 
