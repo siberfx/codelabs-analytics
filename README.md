@@ -262,6 +262,10 @@ In your own tests, fake the HTTP calls as usual:
 Http::fake(['analytics.code-labs.nl/*' => Http::response(['data' => []])]);
 ```
 
+## Security
+
+To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please don't open a public issue.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
