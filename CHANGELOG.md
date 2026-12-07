@@ -3,33 +3,39 @@
 All notable changes to `siberfx/codelab-stats` are documented here.
 This project follows [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-07
+
+Security and stability release. No breaking API changes; see "Changed" for the new defaults.
 
 ### Added
 
 - `key_file` config (`CODELAB_STATS_KEY_FILE`): read the API key from a file, such as a Docker or Kubernetes secret, so `php artisan config:cache` stores only the path and never the key. It wins over `key`; a missing, unreadable or empty file throws `MissingConfiguration` naming the path.
-- Rate limiting on the JSON routes: `routes.rate_limit` (`CODELAB_STATS_RATE_LIMIT`, default **60** requests per minute per user, or per IP for guests). Extra requests get a **429**. Set it to `0` to turn the limiter off. If you enabled the routes before, they are now limited by default.
-- `SECURITY.md` with supported versions, private reporting channels, response times and the disclosure policy.
-- Config validation on boot. A `base_url` that isn't an http(s) URL, a `timeout` below 1, a negative or non-numeric cache TTL, or a negative rate limit throws `InvalidConfiguration`, listing every problem. A missing key or website ID still fails only when the client is used, so fresh installs and CI keep booting.
-- `Siberfx\CodelabStats\Support\ConfigValidator`, which reports invalid values, missing values and risky setups (an inline key in production, a key and a key file both set, a plain-http base URL).
-- `codelab-stats:check` Artisan command: checks the config, that the API key is accepted, that the key can read the configured website, and that the cache store works. Exits with 1 on failure. `--watch` repeats the check every `--interval` seconds (default 60); `--times` stops after that many checks.
-
-### Changed
-
-- Cache keys now include the website ID: `{prefix}:{websiteId}:{hash}`. Entries cached by 1.3.0 are not reused; they expire on their own.
-- `codelab-stats:websites` reports an unreachable API instead of crashing.
-- The routes reject `page` above **1000** and ranges longer than `routes.max_range_days` (`CODELAB_STATS_MAX_RANGE_DAYS`, default **731** days; `0` removes the cap) with a **422**.
-- README: a production checklist (key handling and rotation, route access, rate limiting, cache store, circuit breaker, audit log, health check, monitoring) and an aligned configuration table with every new key.
-- Tests that the routes answer `GET`/`HEAD` only (anything else is a **405**), and the README documents them as read-only.
-- `summary()` fetches the reports that aren't cached in parallel (`Http::pool()`) instead of one after another, and caches the ones that succeed even when another fails. For the circuit breaker a summary counts as one call.
-- When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.
-- Tests for edge cases: timeouts and CodeLabs 5xx errors on the routes, a broken cache store, empty summaries, string website IDs.
-- Static analysis with PHPStan (Larastan) at level 6: `composer analyse`, `composer check`, and a GitHub Actions workflow. Array shapes in the client and facade docblocks are now typed, and `summary()` ignores malformed rows instead of failing on them.
-- Code style with Laravel Pint (`pint.json`, Laravel preset): `composer lint` and `composer lint:check`, checked in CI and by `composer check`.
-- `cache.prefix` can be set with `CODELAB_STATS_CACHE_PREFIX`, for apps that share a cache store.
+- Rate limiting on the JSON routes: `routes.rate_limit` (`CODELAB_STATS_RATE_LIMIT`, default **60** requests per minute per user, or per IP for guests). Extra requests get a **429**; `0` turns the limiter off.
+- Input limits on the JSON routes: `page` at most **1000**, and `from`/`to` at most `routes.max_range_days` (`CODELAB_STATS_MAX_RANGE_DAYS`, default **731**) days apart; `0` removes the cap. Anything over the limit gets a **422**.
+- Config validation on boot. A `base_url` that isn't an http(s) URL, a `timeout` below 1, a negative or non-numeric cache TTL, rate limit or range cap, or a circuit breaker threshold or cooldown below 1 throws `InvalidConfiguration`, listing every problem. A missing key or website ID still fails only when the client is used, so fresh installs and CI keep booting.
+- `Support\ConfigValidator`, which reports invalid values, missing values and risky setups (an inline key in production, a key and a key file both set, a plain-http base URL).
+- `codelab-stats:check` Artisan command: checks the config, that the API key is accepted, that the key can read the configured website, and that the cache store works. Exits with 1 on failure. `--watch` repeats every `--interval` seconds (default 60); `--times` stops after that many checks.
 - Optional circuit breaker (`circuit_breaker.enabled`, off by default): after `threshold` (5) 5xx, 429 or connection failures in a row, calls throw `CircuitOpen` for `cooldown` (60) seconds without reaching CodeLabs, and a warning is logged. The routes answer **503** with `Retry-After`; the commands print the message and exit with 1.
 - Optional audit log (`audit.enabled`, off by default; `audit.channel` picks a log channel). Logs every CodeLabs call (endpoint, website, report, range, options, status, duration) and every route request (route, user ID, IP, query, status). The API key is never logged.
 - Typed responses: `report()`, `dashboard()` and `websiteList()` return read-only `Data\StatsReport`, `Data\DashboardSummary` and `Data\WebsiteList` objects (with `Data\Row` and `Data\Website` items). The array methods are unchanged.
+- `cache.prefix` can be set with `CODELAB_STATS_CACHE_PREFIX`, for apps that share a cache store.
+- `SECURITY.md` with supported versions, private reporting channels, response times and the disclosure policy.
+- README: a production checklist, sections for every new feature, and an aligned configuration table with every new key.
+
+### Changed
+
+- **New default:** if you had turned the JSON routes on, they are now rate-limited to 60 requests per minute per user. Set `CODELAB_STATS_RATE_LIMIT=0` to keep the old behaviour.
+- **New default:** the routes now reject `page` above 1000 and ranges longer than 731 days.
+- `summary()` fetches the reports that aren't cached in parallel (`Http::pool()`) instead of one after another, and caches the ones that succeed even when another fails. For the circuit breaker a summary counts as one call.
+- When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.
+- Cache keys now include the website ID: `{prefix}:{websiteId}:{hash}`. Entries cached by 1.3.0 are not reused; they expire on their own.
+- `summary()` ignores malformed rows instead of failing on them.
+- `codelab-stats:websites` reports an unreachable API instead of crashing.
+
+### Development
+
+- Static analysis with PHPStan (Larastan) at level 6, and code style with Laravel Pint (Laravel preset). New scripts: `composer analyse`, `composer lint`, `composer lint:check` and `composer check` (all three plus the tests). A new GitHub Actions workflow runs Pint and PHPStan.
+- 136 tests (up from 53), covering edge cases (timeouts and CodeLabs 5xx errors on the routes, a broken cache store, empty summaries, string website IDs) and checking that the routes answer `GET`/`HEAD` only.
 
 ## [1.3.0] - 2026-10-28
 
