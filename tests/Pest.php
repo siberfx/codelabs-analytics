@@ -1,7 +1,9 @@
 <?php
 
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Siberfx\CodelabStats\Tests\Support\BrokenStore;
 use Siberfx\CodelabStats\Tests\TestCase;
 
 uses(TestCase::class)->in(__DIR__);
@@ -22,4 +24,11 @@ function mockBody(string $name): array
 function mockResponse(string $name, int $status = 200): PromiseInterface
 {
     return Http::response(mockBody($name), $status);
+}
+
+/** Point the package at a cache store whose every call throws. */
+function useBrokenCacheStore(): void
+{
+    Cache::extend('broken', fn () => Cache::repository(new BrokenStore));
+    config(['cache.stores.broken' => ['driver' => 'broken'], 'codelab-stats.cache.store' => 'broken']);
 }

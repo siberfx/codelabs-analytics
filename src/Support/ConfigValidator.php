@@ -57,7 +57,7 @@ class ConfigValidator
     {
         $missing = [];
 
-        if (! $this->filled($this->config['key'] ?? null) && ! $this->filled($this->config['key_file'] ?? null)) {
+        if (! $this->hasApiKey()) {
             $missing[] = 'No API key. Set CODELAB_STATS_KEY or CODELAB_STATS_KEY_FILE.';
         }
 
@@ -86,6 +86,12 @@ class ConfigValidator
         }
 
         return $warnings;
+    }
+
+    /** Whether a key or a key file is configured (not whether the API accepts it). */
+    public function hasApiKey(): bool
+    {
+        return $this->filled($this->config['key'] ?? null) || $this->filled($this->config['key_file'] ?? null);
     }
 
     private function isHttpUrl(mixed $value): bool

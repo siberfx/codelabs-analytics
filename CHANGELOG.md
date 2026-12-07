@@ -12,6 +12,7 @@ This project follows [Semantic Versioning](https://semver.org).
 - `SECURITY.md` with supported versions, private reporting channels, response times and the disclosure policy.
 - Config validation on boot. A `base_url` that isn't an http(s) URL, a `timeout` below 1, a negative or non-numeric cache TTL, or a negative rate limit throws `InvalidConfiguration`, listing every problem. A missing key or website ID still fails only when the client is used, so fresh installs and CI keep booting.
 - `Siberfx\CodelabStats\Support\ConfigValidator`, which reports invalid values, missing values and risky setups (an inline key in production, a key and a key file both set, a plain-http base URL).
+- `codelab-stats:check` Artisan command: checks the config, that the API key is accepted, that the key can read the configured website, and that the cache store works. Exits with 1 on failure. `--watch` repeats the check every `--interval` seconds (default 60); `--times` stops after that many checks.
 
 ## [1.3.0] - 2026-10-28
 

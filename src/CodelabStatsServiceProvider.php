@@ -10,6 +10,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Siberfx\CodelabStats\Console\CheckCommand;
 use Siberfx\CodelabStats\Console\ListWebsitesCommand;
 use Siberfx\CodelabStats\Console\StatsCommand;
 use Siberfx\CodelabStats\Exceptions\InvalidConfiguration;
@@ -42,7 +43,7 @@ class CodelabStatsServiceProvider extends ServiceProvider
                 __DIR__.'/../config/codelab-stats.php' => config_path('codelab-stats.php'),
             ], 'codelab-stats-config');
 
-            $this->commands([ListWebsitesCommand::class, StatsCommand::class]);
+            $this->commands([CheckCommand::class, ListWebsitesCommand::class, StatsCommand::class]);
         }
 
         $this->registerRoutes();

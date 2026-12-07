@@ -12,6 +12,7 @@ JSON routes for a front-end dashboard.
 - Smart caching: ranges that end today refresh every 30 seconds; past ranges are cached for 5 minutes
 - Failed requests throw and are never cached
 - `php artisan codelab-stats:websites` to find your website ID, `php artisan codelab-stats:stats` to check any report
+- `php artisan codelab-stats:check` to verify config, API key, website and cache
 - Laravel 12 and 13, PHP 8.5+
 
 ## Installation
@@ -158,6 +159,33 @@ php artisan codelab-stats:stats pageview --sort-by=value --sort=asc --per-page=1
 | NL    | 320   |
 | DE    | 112   |
 +-------+-------+
+```
+
+### Health check
+
+Check that the package is set up correctly, for example after a deploy:
+
+```bash
+php artisan codelab-stats:check
+```
+
+```
+  Config ........................................................ OK valid
+  API key ............................................ OK accepted, 2 websites
+  Website ................................................... OK 13 is readable
+  Cache ............................................ OK read and write work
+```
+
+It checks the config (invalid and missing values, plus warnings such as an inline key in
+production), that CodeLabs accepts the API key, that the key can read your website, and that the
+cache store can write, read and delete. It exits with **1** when any check fails, so you can use
+it in CI/CD or a deploy script.
+
+To keep an eye on it, use watch mode:
+
+```bash
+php artisan codelab-stats:check --watch --interval=300   # every 5 minutes, until stopped
+php artisan codelab-stats:check --watch --times=3        # three checks, 60 seconds apart
 ```
 
 ### Several websites
