@@ -107,6 +107,28 @@ describe('when enabled', function () {
             ->assertJsonPath('message', 'CodeLabs Analytics could not be reached.');
     });
 
+    it('only answers GET (and HEAD)', function (string $method, string $uri) {
+        Http::fake();
+
+        $this->json($method, $uri)->assertMethodNotAllowed();
+
+        Http::assertNothingSent();
+    })->with([
+        ['POST', '/codelab-stats/summary'],
+        ['PUT', '/codelab-stats/summary'],
+        ['PATCH', '/codelab-stats/stats'],
+        ['DELETE', '/codelab-stats/stats'],
+    ]);
+
+    it('registers only read-only methods', function () {
+        $methods = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with((string) $route->getName(), 'codelab-stats.'))
+            ->flatMap(fn ($route) => $route->methods())
+            ->unique()->sort()->values()->all();
+
+        expect($methods)->toBe(['GET', 'HEAD']);
+    });
+
     it('answers 503 when the package is not configured', function () {
         config(['codelab-stats.key' => null]);
 

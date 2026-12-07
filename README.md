@@ -280,6 +280,10 @@ A missing key or website ID answers **503**, and so does an open circuit breaker
 `Retry-After` header). The API's own status is never passed through as the
 response status: a CodeLabs 401 would otherwise look like an expired session to your front end.
 
+Both routes are read-only `GET` endpoints (`HEAD` too); any other method gets a **405**. They change
+nothing, so CSRF does not apply to them. Should a write route ever be added, it must sit behind
+CSRF protection (the `web` group) or token authentication.
+
 ### Rate limiting
 
 Each user (or IP address, when nobody is signed in) may call the routes **60 times per minute**.

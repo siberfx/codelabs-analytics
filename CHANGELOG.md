@@ -18,6 +18,7 @@ This project follows [Semantic Versioning](https://semver.org).
 
 - Cache keys now include the website ID: `{prefix}:{websiteId}:{hash}`. Entries cached by 1.3.0 are not reused; they expire on their own.
 - `codelab-stats:websites` reports an unreachable API instead of crashing.
+- Tests that the routes answer `GET`/`HEAD` only (anything else is a **405**), and the README documents them as read-only.
 - When the cache store fails on read or write, the client logs a warning and fetches live from CodeLabs instead of throwing.
 - Tests for edge cases: timeouts and CodeLabs 5xx errors on the routes, a broken cache store, empty summaries, string website IDs.
 - Static analysis with PHPStan (Larastan) at level 6: `composer analyse`, `composer check`, and a GitHub Actions workflow. Array shapes in the client and facade docblocks are now typed, and `summary()` ignores malformed rows instead of failing on them.
