@@ -4,6 +4,7 @@ namespace Siberfx\CodelabStats;
 
 use DateTimeInterface;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
@@ -16,6 +17,8 @@ use Throwable;
  *
  * Every method returns the decoded JSON body and throws a RequestException
  * when the API answers with a 4xx/5xx, so failures are never cached.
+ *
+ * @phpstan-consistent-constructor
  */
 class CodelabStats
 {
@@ -64,6 +67,8 @@ class CodelabStats
      * @return array<string, mixed>
      *
      * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
      */
     public function websites(array $params = []): array
     {
@@ -78,6 +83,8 @@ class CodelabStats
      * @return array<string, mixed>
      *
      * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
      */
     public function stats(Report|string $name, DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
@@ -98,79 +105,118 @@ class CodelabStats
         return $this->stats(Report::Browser, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function campaigns(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Campaign, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function cities(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::City, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function continents(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Continent, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function countries(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Country, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function devices(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Device, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function events(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Event, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function languages(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Language, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function operatingSystems(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::OperatingSystem, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function pages(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Page, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function pageviews(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Pageview, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function referrers(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Referrer, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function screenResolutions(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::ScreenResolution, $from, $to, $params);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
     public function visitors(DateTimeInterface|string $from, DateTimeInterface|string $to, array $params = []): array
     {
         return $this->stats(Report::Visitor, $from, $to, $params);
@@ -180,26 +226,47 @@ class CodelabStats
      * Headline numbers for a dashboard: pageview and visitor totals plus the
      * top countries, pages, devices and referrers.
      *
-     * @return array{pageviews: int, visitors: int, countries: array, pages: array, devices: array, referrers: array}
+     * @return array{pageviews: int, visitors: int, countries: list<array<string, mixed>>, pages: list<array<string, mixed>>, devices: list<array<string, mixed>>, referrers: list<array<string, mixed>>}
      *
      * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
      */
     public function summary(DateTimeInterface|string $from, DateTimeInterface|string $to): array
     {
         $rows = [];
 
         foreach (self::SUMMARY_METRICS as $key => [$name, $perPage]) {
-            $rows[$key] = $this->stats($name, $from, $to, ['per_page' => $perPage])['data'] ?? [];
+            $rows[$key] = $this->rows($this->stats($name, $from, $to, ['per_page' => $perPage]));
         }
 
         return [
-            'pageviews' => (int) collect($rows['pageviews'])->sum('count'),
-            'visitors' => (int) collect($rows['visitors'])->sum('count'),
+            'pageviews' => $this->total($rows['pageviews']),
+            'visitors' => $this->total($rows['visitors']),
             'countries' => $rows['countries'],
             'pages' => $rows['pages'],
             'devices' => $rows['devices'],
             'referrers' => $rows['referrers'],
         ];
+    }
+
+    /**
+     * The `data` rows of a report body.
+     *
+     * @param  array<string, mixed>  $body
+     * @return list<array<string, mixed>>
+     */
+    private function rows(array $body): array
+    {
+        $data = $body['data'] ?? [];
+
+        return is_array($data) ? array_values(array_filter($data, is_array(...))) : [];
+    }
+
+    /** @param  list<array<string, mixed>>  $rows */
+    private function total(array $rows): int
+    {
+        return array_sum(array_map(fn (array $row): int => (int) ($row['count'] ?? 0), $rows));
     }
 
     /** A range that reaches today is still changing, so it is cached briefly. */
@@ -271,6 +338,8 @@ class CodelabStats
      * @return array<string, mixed>
      *
      * @throws RequestException
+     * @throws ConnectionException
+     * @throws MissingConfiguration
      */
     private function send(string $path, array $query): array
     {

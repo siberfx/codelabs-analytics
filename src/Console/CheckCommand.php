@@ -98,7 +98,8 @@ class CheckCommand extends Command
             return;
         }
 
-        $visible = collect($sites)->contains(fn ($site) => (string) ($site['id'] ?? '') === (string) $websiteId);
+        $ids = array_map(fn ($site): string => is_array($site) ? (string) ($site['id'] ?? '') : '', (array) $sites);
+        $visible = in_array((string) $websiteId, $ids, true);
 
         if ($visible) {
             $this->result('Website', true, "{$websiteId} is readable");

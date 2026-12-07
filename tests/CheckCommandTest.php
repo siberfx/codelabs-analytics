@@ -61,11 +61,16 @@ it('fails when the cache store is broken', function () {
 });
 
 it('shows config warnings', function () {
-    config(['codelab-stats.key_file' => __FILE__]);
+    $keyFile = tempnam(sys_get_temp_dir(), 'codelab-key');
+    file_put_contents($keyFile, 'file-key');
+    config(['codelab-stats.key_file' => $keyFile]);
     Http::fake([API.'/websites*' => mockResponse('websites')]);
 
     $this->artisan('codelab-stats:check')
-        ->expectsOutputToContain('the key file wins');
+        ->expectsOutputToContain('the key file wins')
+        ->assertSuccessful();
+
+    unlink($keyFile);
 });
 
 it('keeps checking in watch mode', function () {

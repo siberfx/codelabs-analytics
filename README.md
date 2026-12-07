@@ -1,6 +1,7 @@
 # CodeLabs Analytics for Laravel
 
 [![Tests](https://github.com/siberfx/codelabs-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/siberfx/codelabs-analytics/actions/workflows/tests.yml)
+[![Static analysis](https://github.com/siberfx/codelabs-analytics/actions/workflows/static-analysis.yml/badge.svg)](https://github.com/siberfx/codelabs-analytics/actions/workflows/static-analysis.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/siberfx/codelab-stats.svg)](https://packagist.org/packages/siberfx/codelab-stats)
 [![License](https://img.shields.io/packagist/l/siberfx/codelab-stats.svg)](LICENSE)
 
@@ -290,7 +291,9 @@ work before you configure the package; the client throws `MissingConfiguration` 
 ## Testing
 
 ```bash
-composer test
+composer test      # Pest
+composer analyse   # PHPStan (Larastan), level 6
+composer check     # everything CI runs
 ```
 
 In your own tests, fake the HTTP calls as usual:

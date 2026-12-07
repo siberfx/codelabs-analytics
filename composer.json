@@ -23,6 +23,7 @@
         "illuminate/validation": "^12.0|^13.0"
     },
     "require-dev": {
+        "larastan/larastan": "^3.16",
         "orchestra/testbench": "^10.0|^11.0",
         "pestphp/pest": "^3.0|^4.0"
     },
@@ -37,7 +38,12 @@
         }
     },
     "scripts": {
-        "test": "pest"
+        "test": "pest",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "check": [
+            "@analyse",
+            "@test"
+        ]
     },
     "extra": {
         "laravel": {
