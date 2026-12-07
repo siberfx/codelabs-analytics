@@ -24,6 +24,7 @@ This project follows [Semantic Versioning](https://semver.org).
 - Code style with Laravel Pint (`pint.json`, Laravel preset): `composer lint` and `composer lint:check`, checked in CI and by `composer check`.
 - `cache.prefix` can be set with `CODELAB_STATS_CACHE_PREFIX`, for apps that share a cache store.
 - Optional circuit breaker (`circuit_breaker.enabled`, off by default): after `threshold` (5) 5xx, 429 or connection failures in a row, calls throw `CircuitOpen` for `cooldown` (60) seconds without reaching CodeLabs, and a warning is logged. The routes answer **503** with `Retry-After`; the commands print the message and exit with 1.
+- Optional audit log (`audit.enabled`, off by default; `audit.channel` picks a log channel). Logs every CodeLabs call (endpoint, website, report, range, options, status, duration) and every route request (route, user ID, IP, query, status). The API key is never logged.
 
 ## [1.3.0] - 2026-10-28
 

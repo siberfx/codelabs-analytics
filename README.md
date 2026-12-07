@@ -233,6 +233,21 @@ when it opens. After the cooldown one call is let through: if it succeeds the ci
 fails it opens again straight away. The state is kept in the package's cache store, so all workers
 share it.
 
+### Audit log
+
+To keep a record of who read your analytics, turn on the audit log:
+
+```dotenv
+CODELAB_STATS_AUDIT=true
+CODELAB_STATS_AUDIT_CHANNEL=analytics-audit   # a channel from config/logging.php; empty = default channel
+```
+
+Every call to CodeLabs is logged as `CodeLabs Analytics API call` with the endpoint, website ID,
+report, range, other options, status (or `connection_error`) and duration in milliseconds. Cache
+hits don't reach CodeLabs and aren't logged. Every request to the JSON routes is logged as
+`CodeLabs Analytics route request` with the route name, user ID, IP address, validated query and
+response status. The API key is never logged.
+
 ## JSON routes (optional)
 
 For a JavaScript dashboard, turn on the built-in endpoints:
@@ -307,6 +322,8 @@ work before you configure the package; the client throws `MissingConfiguration` 
 | `circuit_breaker.enabled`   | `CODELAB_STATS_CIRCUIT_BREAKER`   | `false`                            |
 | `circuit_breaker.threshold` | `CODELAB_STATS_CIRCUIT_THRESHOLD` | `5` failures in a row              |
 | `circuit_breaker.cooldown`  | `CODELAB_STATS_CIRCUIT_COOLDOWN`  | `60` seconds                       |
+| `audit.enabled`          | `CODELAB_STATS_AUDIT`        | `false`                                 |
+| `audit.channel`          | `CODELAB_STATS_AUDIT_CHANNEL`| your default log channel                |
 | `routes.enabled`         | `CODELAB_STATS_ROUTES`       | `false`                                 |
 | `routes.middleware`      | —                            | `['web', 'auth']`                       |
 | `routes.rate_limit`      | `CODELAB_STATS_RATE_LIMIT`   | `60` requests per minute (`0` = off)    |

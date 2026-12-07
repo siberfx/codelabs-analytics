@@ -70,6 +70,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Audit log
+    |--------------------------------------------------------------------------
+    |
+    | Log every call to CodeLabs (endpoint, website, report, range, status,
+    | duration) and every request to the JSON routes (route, user ID, IP,
+    | query, status). Point `channel` at a dedicated channel from
+    | config/logging.php, or leave it null for the default channel. The API
+    | key is never logged.
+    |
+    */
+
+    'audit' => [
+        'enabled' => (bool) env('CODELAB_STATS_AUDIT', false),
+        'channel' => env('CODELAB_STATS_AUDIT_CHANNEL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | JSON routes
     |--------------------------------------------------------------------------
     |

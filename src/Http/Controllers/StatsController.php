@@ -14,6 +14,7 @@ use Siberfx\CodelabStats\CodelabStats;
 use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
 use Siberfx\CodelabStats\Report;
+use Siberfx\CodelabStats\Support\AuditLog;
 
 /**
  * Read-only JSON endpoints for a dashboard.
@@ -35,7 +36,7 @@ class StatsController extends Controller
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
 
-        return $this->proxy($client, fn () => $client->summary($range['from'], $range['to']));
+        return $this->audited($request, $range, $this->proxy($client, fn () => $client->summary($range['from'], $range['to'])));
     }
 
     public function stats(Request $request, CodelabStats $client): JsonResponse
@@ -53,12 +54,30 @@ class StatsController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        return $this->proxy($client, fn () => $client->stats(
+        return $this->audited($request, $input, $this->proxy($client, fn () => $client->stats(
             $input['name'],
             $input['from'],
             $input['to'],
             Arr::only($input, self::FORWARDED),
-        ));
+        )));
+    }
+
+    /** @param  array<string, mixed>  $input */
+    private function audited(Request $request, array $input, JsonResponse $response): JsonResponse
+    {
+        $audit = app(AuditLog::class);
+
+        if ($audit->enabled()) {
+            $audit->routeRequest([
+                'route' => $request->route()?->getName(),
+                'user_id' => $request->user()?->getAuthIdentifier(),
+                'ip' => $request->ip(),
+                'query' => $input,
+                'status' => $response->getStatusCode(),
+            ]);
+        }
+
+        return $response;
     }
 
     /** @param  Closure(): array<string, mixed>  $call */

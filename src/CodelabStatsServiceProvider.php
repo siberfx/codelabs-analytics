@@ -16,6 +16,7 @@ use Siberfx\CodelabStats\Console\ListWebsitesCommand;
 use Siberfx\CodelabStats\Console\StatsCommand;
 use Siberfx\CodelabStats\Exceptions\InvalidConfiguration;
 use Siberfx\CodelabStats\Http\Controllers\StatsController;
+use Siberfx\CodelabStats\Support\AuditLog;
 use Siberfx\CodelabStats\Support\ConfigValidator;
 
 class CodelabStatsServiceProvider extends ServiceProvider
@@ -34,7 +35,20 @@ class CodelabStatsServiceProvider extends ServiceProvider
             $app['config']->get('codelab-stats'),
             null,
             $app->make(LoggerInterface::class),
+            $app->make(AuditLog::class),
         ));
+
+        $this->app->bind(AuditLog::class, function ($app) {
+            $audit = (array) $app['config']->get('codelab-stats.audit', []);
+
+            if (! ($audit['enabled'] ?? false)) {
+                return new AuditLog;
+            }
+
+            $channel = $audit['channel'] ?? null;
+
+            return new AuditLog($channel ? $app['log']->channel($channel) : $app->make(LoggerInterface::class));
+        });
     }
 
     public function boot(): void

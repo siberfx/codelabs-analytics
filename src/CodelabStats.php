@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
 use Psr\Log\LoggerInterface;
 use Siberfx\CodelabStats\Exceptions\CircuitOpen;
 use Siberfx\CodelabStats\Exceptions\MissingConfiguration;
+use Siberfx\CodelabStats\Support\AuditLog;
 use Siberfx\CodelabStats\Support\CircuitBreaker;
 use Throwable;
 
@@ -43,12 +44,13 @@ class CodelabStats
         private readonly array $config,
         private readonly int|string|null $websiteId = null,
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?AuditLog $audit = null,
     ) {}
 
     /** A copy of this client that reports on another website. */
     public function forWebsite(int|string $websiteId): static
     {
-        return new static($this->http, $this->cache, $this->config, $websiteId, $this->logger);
+        return new static($this->http, $this->cache, $this->config, $websiteId, $this->logger, $this->audit);
     }
 
     public function websiteId(): string
@@ -358,22 +360,46 @@ class CodelabStats
         $breaker = $this->circuitBreaker();
         $breaker->guard();
 
+        $key = $this->apiKey();
+        $started = hrtime(true);
+
         try {
             $response = $this->http
                 ->baseUrl($this->baseUrl())
-                ->withToken($this->apiKey())
+                ->withToken($key)
                 ->acceptJson()
                 ->timeout((int) ($this->config['timeout'] ?? 10))
                 ->get($path, $query);
         } catch (ConnectionException $e) {
             $breaker->failure();
+            $this->audit($path, $query, 'connection_error', $started);
 
             throw $e;
         }
 
         $breaker->record($response);
+        $this->audit($path, $query, $response->status(), $started);
 
         return $response->throw()->json() ?? [];
+    }
+
+    /** @param  array<string, mixed>  $query */
+    private function audit(string $path, array $query, int|string $status, int|float $started): void
+    {
+        if (! $this->audit?->enabled()) {
+            return;
+        }
+
+        $this->audit->apiCall([
+            'endpoint' => $path,
+            'website_id' => str_starts_with($path, 'stats/') ? $this->websiteId() : null,
+            'report' => $query['name'] ?? null,
+            'from' => $query['from'] ?? null,
+            'to' => $query['to'] ?? null,
+            'options' => array_diff_key($query, array_flip(['name', 'from', 'to'])),
+            'status' => $status,
+            'duration_ms' => (int) round((hrtime(true) - $started) / 1e6),
+        ]);
     }
 
     private function circuitBreaker(): CircuitBreaker
